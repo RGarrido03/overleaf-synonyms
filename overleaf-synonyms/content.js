@@ -80,19 +80,19 @@ async function dismissOverleafMenu() {
 async function lookup(word) {
   try {
     const response = await browser.runtime.sendMessage({ type: "lookup-synonyms", word });
-    return response?.synonyms ?? [];
+    return response?.result ?? { groups: [], more: [] };
   } catch {
-    return [];
+    return { groups: [], more: [] };
   }
 }
 
 browser.runtime.onMessage.addListener((message) => {
   if (message?.type === "show-synonyms") {
-    showPopover(message.word, message.synonyms, selectionAnchor() ?? lastContextPoint);
+    showPopover(message.word, message.result, selectionAnchor() ?? lastContextPoint);
   }
 });
 
-function showPopover(word, synonyms, anchor) {
+function showPopover(word, result, anchor) {
   closePopover();
   anchor = anchor ?? { x: window.innerWidth / 2, y: window.innerHeight / 3 };
 
@@ -107,24 +107,37 @@ function showPopover(word, synonyms, anchor) {
       position: fixed;
       visibility: hidden;
       box-sizing: border-box;
-      min-width: 180px;
-      max-width: 320px;
-      max-height: 320px;
+      min-width: 200px;
+      max-width: 340px;
+      max-height: 360px;
       overflow: auto;
-      padding: 10px 12px 12px;
-      border: 1px solid rgba(0, 0, 0, 0.14);
-      border-radius: 10px;
-      background: #fff;
+      padding: 12px 14px 14px;
+      border: 1px solid rgba(255, 255, 255, 0.55);
+      border-radius: 14px;
+      background: rgba(250, 250, 252, 0.72);
+      -webkit-backdrop-filter: saturate(180%) blur(24px);
+      backdrop-filter: saturate(180%) blur(24px);
       color: #1c1c1e;
-      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+      box-shadow:
+        0 12px 40px rgba(0, 0, 0, 0.18),
+        0 2px 8px rgba(0, 0, 0, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.7);
       font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       user-select: text;
+      animation: pop 120ms ease-out;
+    }
+    @keyframes pop {
+      from { opacity: 0; transform: scale(0.97) translateY(-2px); }
+      to { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .popover { animation: none; }
     }
     .head {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
     .word {
       flex: 1;
@@ -132,58 +145,83 @@ function showPopover(word, synonyms, anchor) {
       text-overflow: ellipsis;
       white-space: nowrap;
       font-weight: 600;
-      font-size: 14px;
+      font-size: 15px;
     }
     .close {
       flex: none;
+      width: 20px;
+      height: 20px;
+      padding: 0;
       border: 0;
-      padding: 0 2px;
+      border-radius: 50%;
       background: none;
       color: inherit;
       opacity: 0.55;
-      font-size: 18px;
+      font-size: 16px;
       line-height: 1;
       cursor: pointer;
     }
-    .close:hover { opacity: 1; }
-    ul {
-      margin: 0;
-      padding: 0;
-      list-style: none;
+    .close:hover { opacity: 1; background: rgba(0, 0, 0, 0.06); }
+    .group + .group { margin-top: 10px; }
+    .meaning {
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: rgba(28, 28, 30, 0.62);
     }
-    li {
-      padding: 3px 6px;
-      margin: 0 -6px;
-      border-radius: 6px;
+    .pos {
+      display: inline-block;
+      margin-right: 5px;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: rgba(10, 132, 255, 0.12);
+      color: #0a6bd0;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
     }
-    li:hover { background: rgba(0, 0, 0, 0.06); }
+    .words {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 5px;
+    }
     .synonym {
-      display: block;
-      width: 100%;
-      padding: 0;
+      padding: 2px 8px;
       border: 0;
-      background: none;
+      border-radius: 999px;
+      background: rgba(120, 120, 128, 0.12);
       color: inherit;
       font: inherit;
-      text-align: left;
+      line-height: 1.5;
       cursor: pointer;
     }
-    .synonym:focus-visible {
-      outline: 2px solid #0a84ff;
-      outline-offset: 1px;
-      border-radius: 4px;
+    .synonym:hover { background: rgba(10, 132, 255, 0.18); }
+    .synonym:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
+    .section-label {
+      margin: 12px 0 2px;
+      color: rgba(28, 28, 30, 0.5);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
     }
-    .empty {
-      margin: 0;
-      opacity: 0.65;
-    }
+    .empty { margin: 0; opacity: 0.65; }
     @media (prefers-color-scheme: dark) {
       .popover {
-        background: #2c2c2e;
+        background: rgba(28, 28, 30, 0.66);
         color: #f2f2f7;
-        border-color: rgba(255, 255, 255, 0.16);
+        border-color: rgba(255, 255, 255, 0.1);
+        box-shadow:
+          0 12px 40px rgba(0, 0, 0, 0.55),
+          inset 0 1px 0 rgba(255, 255, 255, 0.08);
       }
-      li:hover { background: rgba(255, 255, 255, 0.1); }
+      .close:hover { background: rgba(255, 255, 255, 0.12); }
+      .meaning { color: rgba(242, 242, 247, 0.6); }
+      .pos { background: rgba(10, 132, 255, 0.22); color: #9ccaff; }
+      .synonym { background: rgba(255, 255, 255, 0.1); }
+      .synonym:hover { background: rgba(10, 132, 255, 0.3); }
+      .section-label { color: rgba(242, 242, 247, 0.5); }
     }
   `;
 
@@ -204,27 +242,26 @@ function showPopover(word, synonyms, anchor) {
   head.append(title, close);
   popover.append(head);
 
-  if (synonyms.length === 0) {
+  const groups = result?.groups ?? [];
+  const more = result?.more ?? [];
+
+  if (groups.length) {
+    for (const group of groups) {
+      popover.append(renderGroup(group));
+    }
+    if (more.length) {
+      const label = document.createElement("div");
+      label.className = "section-label";
+      label.textContent = "More";
+      popover.append(label, renderWords(more));
+    }
+  } else if (more.length) {
+    popover.append(renderWords(more));
+  } else {
     const empty = document.createElement("p");
     empty.className = "empty";
     empty.textContent = "No synonyms found.";
     popover.append(empty);
-  } else {
-    const list = document.createElement("ul");
-    for (const synonym of synonyms) {
-      const item = document.createElement("li");
-      const action = document.createElement("button");
-      action.type = "button";
-      action.className = "synonym";
-      action.textContent = synonym;
-      action.addEventListener("click", () => {
-        replaceSelection(synonym);
-        closePopover();
-      });
-      item.append(action);
-      list.append(item);
-    }
-    popover.append(list);
   }
 
   shadow.append(style, popover);
@@ -245,6 +282,45 @@ function showPopover(word, synonyms, anchor) {
   popover.style.top = `${top}px`;
   popover.style.visibility = "visible";
   close.focus({ preventScroll: true });
+}
+
+function renderGroup(group) {
+  const section = document.createElement("div");
+  section.className = "group";
+
+  const meaning = document.createElement("div");
+  meaning.className = "meaning";
+  if (group.pos) {
+    const pos = document.createElement("span");
+    pos.className = "pos";
+    pos.textContent = group.pos;
+    meaning.append(pos);
+  }
+  const text = document.createElement("span");
+  text.textContent = shorten(group.meaning || "", 110);
+  meaning.append(text);
+  if (group.meaning) meaning.title = group.meaning;
+
+  section.append(meaning, renderWords(group.synonyms));
+  return section;
+}
+
+function renderWords(words) {
+  const list = document.createElement("div");
+  list.className = "words";
+  for (const synonym of words) {
+    const action = document.createElement("button");
+    action.type = "button";
+    action.className = "synonym";
+    action.textContent = synonym;
+    action.title = `Replace selection with “${synonym}”`;
+    action.addEventListener("click", () => {
+      replaceSelection(synonym);
+      closePopover();
+    });
+    list.append(action);
+  }
+  return list;
 }
 
 function selectedWord() {

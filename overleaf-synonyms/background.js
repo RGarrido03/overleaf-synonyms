@@ -17,9 +17,9 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
   const word = (info.selectionText || "").trim().replace(/\s+/g, " ").slice(0, 120);
   if (!word) return;
 
-  const synonyms = await lookup(word);
+  const result = await lookup(word);
   try {
-    await browser.tabs.sendMessage(tab.id, { type: "show-synonyms", word, synonyms });
+    await browser.tabs.sendMessage(tab.id, { type: "show-synonyms", word, result });
   } catch {
     // No content script in this tab (for example, Overleaf running as a docked web app).
   }
@@ -27,11 +27,59 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
 
 browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type !== "lookup-synonyms") return;
-  lookup(message.word).then((synonyms) => sendResponse({ synonyms }));
+  lookup(message.word).then((result) => sendResponse({ result }));
   return true;
 });
 
 async function lookup(word) {
+  const [groups, flat] = await Promise.all([dictionaryGroups(word), datamuseWords(word)]);
+  const grouped = new Set(
+    groups.flatMap((group) => group.synonyms.map((synonym) => synonym.toLowerCase()))
+  );
+  const more = flat
+    .filter((candidate) => !grouped.has(candidate.toLowerCase()))
+    .slice(0, 12);
+  return { groups, more };
+}
+
+// Sense-aware groups from dictionaryapi.dev: one group per meaning, labelled
+// with its part of speech and first definition.
+async function dictionaryGroups(word) {
+  const url = `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return [];
+    const entries = await response.json();
+
+    const groups = [];
+    const seen = new Set();
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      for (const meaning of entry.meanings ?? []) {
+        const synonyms = [];
+        for (const definition of meaning.definitions ?? []) {
+          for (const synonym of [...(definition.synonyms ?? []), ...(meaning.synonyms ?? [])]) {
+            const key = synonym.toLowerCase();
+            if (key === word.toLowerCase() || seen.has(key)) continue;
+            seen.add(key);
+            synonyms.push(synonym);
+          }
+        }
+        if (!synonyms.length) continue;
+        groups.push({
+          pos: meaning.partOfSpeech ?? "",
+          meaning: meaning.definitions?.[0]?.definition ?? "",
+          synonyms: synonyms.slice(0, 8),
+        });
+        if (groups.length === 5) return groups;
+      }
+    }
+    return groups;
+  } catch {
+    return [];
+  }
+}
+
+async function datamuseWords(word) {
   const found = [];
 
   // Direct synonyms first; for phrases or rare words fall back to "means like".
@@ -45,7 +93,7 @@ async function lookup(word) {
         if (
           candidate &&
           candidate.toLowerCase() !== word.toLowerCase() &&
-          !found.includes(candidate)
+          !found.some((existing) => existing.toLowerCase() === candidate.toLowerCase())
         ) {
           found.push(candidate);
         }
@@ -56,5 +104,5 @@ async function lookup(word) {
     if (found.length >= 8) break;
   }
 
-  return found.slice(0, 18);
+  return found;
 }
