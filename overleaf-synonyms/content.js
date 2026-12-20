@@ -1,12 +1,14 @@
 let host = null;
 let lastContextPoint = null;
 let lastContext = null;
+let lastRange = null;
 let menuSeen = false;
 
 document.addEventListener(
   "contextmenu",
   (event) => {
     lastContextPoint = { x: event.clientX, y: event.clientY };
+    lastRange = selectionRange();
     const word = selectedWord();
     lastContext = word
       ? { word, anchor: selectionAnchor() ?? lastContextPoint }
@@ -155,6 +157,22 @@ function showPopover(word, synonyms, anchor) {
       border-radius: 6px;
     }
     li:hover { background: rgba(0, 0, 0, 0.06); }
+    .synonym {
+      display: block;
+      width: 100%;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .synonym:focus-visible {
+      outline: 2px solid #0a84ff;
+      outline-offset: 1px;
+      border-radius: 4px;
+    }
     .empty {
       margin: 0;
       opacity: 0.65;
@@ -195,7 +213,15 @@ function showPopover(word, synonyms, anchor) {
     const list = document.createElement("ul");
     for (const synonym of synonyms) {
       const item = document.createElement("li");
-      item.textContent = synonym;
+      const action = document.createElement("button");
+      action.type = "button";
+      action.className = "synonym";
+      action.textContent = synonym;
+      action.addEventListener("click", () => {
+        replaceSelection(synonym);
+        closePopover();
+      });
+      item.append(action);
       list.append(item);
     }
     popover.append(list);
@@ -233,6 +259,27 @@ function selectionAnchor() {
   const rect = selection.getRangeAt(0).getBoundingClientRect();
   if (!rect || (rect.width === 0 && rect.height === 0)) return null;
   return { x: rect.left, y: rect.bottom };
+}
+
+function selectionRange() {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
+  return selection.getRangeAt(0).cloneRange();
+}
+
+function replaceSelection(text) {
+  if (!lastRange || !lastRange.startContainer.isConnected) return false;
+
+  const container = lastRange.startContainer;
+  const element =
+    container.nodeType === Node.ELEMENT_NODE ? container : container.parentElement;
+  const editor = element?.closest(".cm-editor") ?? document.querySelector(".cm-editor");
+  (editor?.querySelector(".cm-content") ?? editor)?.focus();
+
+  const selection = window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(lastRange);
+  return document.execCommand("insertText", false, text);
 }
 
 function shorten(text, max) {
