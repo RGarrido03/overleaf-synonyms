@@ -22,6 +22,54 @@ document.addEventListener(
 // browser.contextMenus entry never shows in the editor. Add ours to the real
 // menu whenever it opens with a selection.
 const menuObserver = new MutationObserver(() => {
+  syncFloatingButton();
+  syncContextMenu();
+});
+menuObserver.observe(document.documentElement, { childList: true, subtree: true });
+
+function syncFloatingButton() {
+  const toolbar = document.querySelector(".editor-floating-menu");
+  if (!toolbar || toolbar.querySelector("[data-overleaf-synonyms-floating]")) return;
+
+  const divider = document.createElement("div");
+  divider.className = "editor-floating-menu-divider";
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "editor-floating-menu-button";
+  button.setAttribute("aria-label", "Synonyms");
+  button.title = "Synonyms";
+  button.dataset.overleafSynonymsFloating = "";
+
+  const icon = document.createElement("span");
+  icon.className = "material-symbols";
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("translate", "no");
+  icon.textContent = "menu_book";
+  button.append(icon);
+
+  // Capture the selection before the button can take focus, then keep it.
+  let picked = null;
+  button.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    picked = {
+      word: selectedWord(),
+      anchor: selectionAnchor(),
+      range: selectionRange(),
+    };
+  });
+  button.addEventListener("click", async () => {
+    if (!picked?.word) return;
+    lastRange = picked.range;
+    const result = await lookup(picked.word);
+    showPopover(picked.word, result, picked.anchor ?? lastContextPoint);
+    picked = null;
+  });
+
+  toolbar.append(divider, button);
+}
+
+function syncContextMenu() {
   if (!lastContext) return;
 
   const container = document.querySelector(".editor-context-menu-container");
@@ -38,8 +86,7 @@ const menuObserver = new MutationObserver(() => {
   if (menu && !menu.querySelector("[data-overleaf-synonyms]")) {
     addMenuItem(menu, lastContext);
   }
-});
-menuObserver.observe(document.documentElement, { childList: true, subtree: true });
+}
 
 function addMenuItem(menu, context) {
   const divider = document.createElement("li");
