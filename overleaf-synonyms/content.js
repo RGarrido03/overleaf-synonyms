@@ -114,9 +114,9 @@ function showPopover(word, result, anchor) {
       padding: 12px 14px 14px;
       border: 1px solid rgba(255, 255, 255, 0.55);
       border-radius: 14px;
-      background: rgba(250, 250, 252, 0.72);
-      -webkit-backdrop-filter: saturate(180%) blur(24px);
-      backdrop-filter: saturate(180%) blur(24px);
+      background: rgba(250, 250, 252, 0.6);
+      -webkit-backdrop-filter: saturate(180%) blur(16px);
+      backdrop-filter: saturate(180%) blur(16px);
       color: #1c1c1e;
       box-shadow:
         0 12px 40px rgba(0, 0, 0, 0.18),
@@ -209,7 +209,7 @@ function showPopover(word, result, anchor) {
     .empty { margin: 0; opacity: 0.65; }
     @media (prefers-color-scheme: dark) {
       .popover {
-        background: rgba(28, 28, 30, 0.66);
+        background: rgba(28, 28, 30, 0.55);
         color: #f2f2f7;
         border-color: rgba(255, 255, 255, 0.1);
         box-shadow:
