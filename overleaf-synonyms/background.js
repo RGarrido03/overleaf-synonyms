@@ -36,10 +36,26 @@ async function lookup(word) {
   const grouped = new Set(
     groups.flatMap((group) => group.synonyms.map((synonym) => synonym.toLowerCase()))
   );
-  const more = flat
-    .filter((candidate) => !grouped.has(candidate.toLowerCase()))
-    .slice(0, 12);
+
+  const byPos = new Map();
+  for (const entry of flat) {
+    if (grouped.has(entry.word.toLowerCase())) continue;
+    const pos = primaryPos(entry.tags);
+    if (!byPos.has(pos)) byPos.set(pos, []);
+    const words = byPos.get(pos);
+    if (words.length < 8) words.push(entry.word);
+  }
+
+  const more = [...byPos.entries()].map(([pos, words]) => ({ pos, words }));
   return { groups, more };
+}
+
+function primaryPos(tags = []) {
+  const names = { n: "noun", v: "verb", adj: "adjective", adv: "adverb" };
+  for (const tag of tags) {
+    if (names[tag]) return names[tag];
+  }
+  return "";
 }
 
 // Sense-aware groups from dictionaryapi.dev: one group per meaning, labelled
@@ -84,7 +100,7 @@ async function datamuseWords(word) {
 
   // Direct synonyms first; for phrases or rare words fall back to "means like".
   for (const param of ["rel_syn", "ml"]) {
-    const url = `https://api.datamuse.com/words?${param}=${encodeURIComponent(word)}&max=20`;
+    const url = `https://api.datamuse.com/words?${param}=${encodeURIComponent(word)}&md=p&max=20`;
     try {
       const response = await fetch(url);
       if (!response.ok) continue;
@@ -93,9 +109,9 @@ async function datamuseWords(word) {
         if (
           candidate &&
           candidate.toLowerCase() !== word.toLowerCase() &&
-          !found.some((existing) => existing.toLowerCase() === candidate.toLowerCase())
+          !found.some((existing) => existing.word.toLowerCase() === candidate.toLowerCase())
         ) {
-          found.push(candidate);
+          found.push({ word: candidate, tags: entry.tags ?? [] });
         }
       }
     } catch {

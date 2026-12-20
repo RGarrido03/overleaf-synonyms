@@ -180,6 +180,7 @@ const POPOVER_CSS = `
     text-transform: uppercase;
   }
   .group:first-child .section-label { margin-top: 2px; }
+  .popover > .section-label:first-child { margin-top: 2px; }
   .search {
     box-sizing: border-box;
     width: 100%;
@@ -487,14 +488,17 @@ function showPopover(word, result, anchor) {
     for (const group of groups) {
       popover.append(renderGroup(group));
     }
-    if (more.length) {
-      const label = document.createElement("div");
-      label.className = "section-label";
-      label.textContent = "More";
-      popover.append(label, renderWords(more));
+    for (const group of more) {
+      popover.append(
+        sectionLabel(group.pos ? `More · ${group.pos}` : "More"),
+        renderWords(group.words)
+      );
     }
   } else if (more.length) {
-    popover.append(renderWords(more));
+    for (const group of more) {
+      if (group.pos) popover.append(sectionLabel(group.pos));
+      popover.append(renderWords(group.words));
+    }
   } else {
     const empty = document.createElement("p");
     empty.className = "empty";
@@ -584,6 +588,13 @@ function renderConnectorResults(container, query) {
     section.append(label, words);
     container.append(section);
   }
+}
+
+function sectionLabel(text) {
+  const label = document.createElement("div");
+  label.className = "section-label";
+  label.textContent = text;
+  return label;
 }
 
 function renderGroup(group) {
