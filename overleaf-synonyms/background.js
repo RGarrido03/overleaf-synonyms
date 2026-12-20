@@ -58,8 +58,8 @@ function primaryPos(tags = []) {
   return "";
 }
 
-// Sense-aware groups from dictionaryapi.dev: one group per meaning, labelled
-// with its part of speech and first definition.
+// Sense-aware groups from dictionaryapi.dev, one group per definition, using
+// the synonyms that source actually attaches to that sense.
 async function dictionaryGroups(word) {
   const url = `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`;
   try {
@@ -71,22 +71,22 @@ async function dictionaryGroups(word) {
     const seen = new Set();
     for (const entry of Array.isArray(entries) ? entries : []) {
       for (const meaning of entry.meanings ?? []) {
-        const synonyms = [];
         for (const definition of meaning.definitions ?? []) {
-          for (const synonym of [...(definition.synonyms ?? []), ...(meaning.synonyms ?? [])]) {
+          const synonyms = [];
+          for (const synonym of definition.synonyms ?? []) {
             const key = synonym.toLowerCase();
             if (key === word.toLowerCase() || seen.has(key)) continue;
             seen.add(key);
             synonyms.push(synonym);
           }
+          if (!synonyms.length) continue;
+          groups.push({
+            pos: meaning.partOfSpeech ?? "",
+            meaning: definition.definition ?? "",
+            synonyms: synonyms.slice(0, 8),
+          });
+          if (groups.length === 6) return groups;
         }
-        if (!synonyms.length) continue;
-        groups.push({
-          pos: meaning.partOfSpeech ?? "",
-          meaning: meaning.definitions?.[0]?.definition ?? "",
-          synonyms: synonyms.slice(0, 8),
-        });
-        if (groups.length === 5) return groups;
       }
     }
     return groups;
