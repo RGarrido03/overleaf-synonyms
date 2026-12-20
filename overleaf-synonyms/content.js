@@ -1,3 +1,217 @@
+const CONNECTOR_CATEGORIES = [
+  {
+    name: "Addition",
+    keywords: ["and", "also", "more", "plus", "add"],
+    items: ["moreover", "furthermore", "in addition", "additionally", "besides", "also", "what is more", "not only ... but also"],
+  },
+  {
+    name: "Contrast",
+    keywords: ["but", "however", "opposite", "difference", "yet", "although"],
+    items: ["however", "nevertheless", "nonetheless", "on the other hand", "in contrast", "conversely", "on the contrary", "yet", "still", "even so", "that said", "having said that", "whereas", "while"],
+  },
+  {
+    name: "Cause and effect",
+    keywords: ["because", "therefore", "so", "result", "consequence", "reason"],
+    items: ["therefore", "thus", "hence", "consequently", "as a result", "accordingly", "for this reason", "because of this", "so", "thereby"],
+  },
+  {
+    name: "Emphasis",
+    keywords: ["important", "indeed", "especially", "really"],
+    items: ["indeed", "in fact", "especially", "particularly", "notably", "above all", "certainly", "undoubtedly", "clearly"],
+  },
+  {
+    name: "Example",
+    keywords: ["example", "instance", "illustration"],
+    items: ["for example", "for instance", "such as", "namely", "to illustrate", "as an example", "e.g."],
+  },
+  {
+    name: "Sequence",
+    keywords: ["order", "first", "then", "next", "time"],
+    items: ["first", "second", "third", "next", "then", "meanwhile", "subsequently", "afterwards", "finally", "lastly"],
+  },
+  {
+    name: "Conclusion",
+    keywords: ["summary", "end", "conclude", "finally"],
+    items: ["in conclusion", "to conclude", "to sum up", "overall", "in short", "ultimately", "all in all", "in summary"],
+  },
+  {
+    name: "Comparison",
+    keywords: ["similar", "same", "likewise", "compare"],
+    items: ["similarly", "likewise", "in the same way", "equally", "just as", "comparably"],
+  },
+  {
+    name: "Concession",
+    keywords: ["admit", "although", "despite", "however"],
+    items: ["admittedly", "although", "even though", "while it is true that", "granted", "despite this", "in spite of that"],
+  },
+  {
+    name: "Condition",
+    keywords: ["if", "otherwise", "then", "case"],
+    items: ["otherwise", "in that case", "if so", "if not", "then", "under these conditions"],
+  },
+  {
+    name: "Clarification",
+    keywords: ["clarify", "explain", "namely", "mean"],
+    items: ["in other words", "that is", "namely", "more precisely", "to put it differently", "i.e."],
+  },
+  {
+    name: "Time",
+    keywords: ["when", "then", "later", "before", "after"],
+    items: ["meanwhile", "afterwards", "previously", "eventually", "since then", "at the same time", "before that", "later"],
+  },
+];
+
+const POPOVER_CSS = `
+  .popover {
+    position: fixed;
+    visibility: hidden;
+    box-sizing: border-box;
+    min-width: 200px;
+    max-width: 340px;
+    max-height: 360px;
+    overflow: auto;
+    padding: 12px 14px 14px;
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 14px;
+    background: rgba(250, 250, 252, 0.6);
+    -webkit-backdrop-filter: saturate(180%) blur(16px);
+    backdrop-filter: saturate(180%) blur(16px);
+    color: #1c1c1e;
+    box-shadow:
+      0 12px 40px rgba(0, 0, 0, 0.18),
+      0 2px 8px rgba(0, 0, 0, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: text;
+    animation: pop 120ms ease-out;
+  }
+  .popover.connectors {
+    max-width: 380px;
+    max-height: 420px;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.97) translateY(-2px); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .popover { animation: none; }
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .word {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    font-size: 15px;
+  }
+  .close {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: inherit;
+    opacity: 0.55;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .close:hover { opacity: 1; background: rgba(0, 0, 0, 0.06); }
+  .group + .group { margin-top: 10px; }
+  .meaning {
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: rgba(28, 28, 30, 0.62);
+  }
+  .pos {
+    display: inline-block;
+    margin-right: 5px;
+    padding: 0 5px;
+    border-radius: 4px;
+    background: rgba(10, 132, 255, 0.12);
+    color: #0a6bd0;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 5px;
+  }
+  .synonym, .connector {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font: inherit;
+    line-height: 1.5;
+  }
+  .synonym {
+    border: 0;
+    background: rgba(120, 120, 128, 0.12);
+    color: inherit;
+    cursor: pointer;
+  }
+  .synonym:hover { background: rgba(10, 132, 255, 0.18); }
+  .synonym:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
+  .connector { background: rgba(120, 120, 128, 0.12); }
+  .section-label {
+    margin: 12px 0 2px;
+    color: rgba(28, 28, 30, 0.5);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .group:first-child .section-label { margin-top: 2px; }
+  .search {
+    box-sizing: border-box;
+    width: 100%;
+    margin: 2px 0 8px;
+    padding: 5px 9px;
+    border: 1px solid rgba(0, 0, 0, 0.12);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.5);
+    color: inherit;
+    font: inherit;
+    outline: none;
+  }
+  .search:focus {
+    border-color: #0a84ff;
+    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.15);
+  }
+  .empty { margin: 0; opacity: 0.65; }
+  @media (prefers-color-scheme: dark) {
+    .popover {
+      background: rgba(28, 28, 30, 0.55);
+      color: #f2f2f7;
+      border-color: rgba(255, 255, 255, 0.1);
+      box-shadow:
+        0 12px 40px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+    .close:hover { background: rgba(255, 255, 255, 0.12); }
+    .meaning { color: rgba(242, 242, 247, 0.6); }
+    .pos { background: rgba(10, 132, 255, 0.22); color: #9ccaff; }
+    .synonym, .connector { background: rgba(255, 255, 255, 0.1); }
+    .synonym:hover { background: rgba(10, 132, 255, 0.3); }
+    .section-label { color: rgba(242, 242, 247, 0.5); }
+    .search {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+  }
+`;
+
 let host = null;
 let lastContextPoint = null;
 let lastContext = null;
@@ -18,14 +232,41 @@ document.addEventListener(
   true
 );
 
-// Overleaf replaces Safari's context menu with its own React menu, so the
-// browser.contextMenus entry never shows in the editor. Add ours to the real
-// menu whenever it opens with a selection.
 const menuObserver = new MutationObserver(() => {
+  syncConnectorsButton();
   syncFloatingButton();
   syncContextMenu();
 });
 menuObserver.observe(document.documentElement, { childList: true, subtree: true });
+
+function syncConnectorsButton() {
+  const aiButton = document.querySelector(
+    '.ol-toolbar-layout-left button[aria-label*="AI assistant"]'
+  );
+  const group = aiButton?.closest(".ol-cm-toolbar-button-group");
+  if (!group || group.querySelector("[data-overleaf-connectors-toolbar]")) return;
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "ol-cm-toolbar-button";
+  button.setAttribute("aria-label", "Show connectors");
+  button.title = "Connectors";
+  button.dataset.overleafConnectorsToolbar = "";
+
+  const icon = document.createElement("span");
+  icon.className = "material-symbols";
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("translate", "no");
+  icon.textContent = "compare_arrows";
+  button.append(icon);
+
+  button.addEventListener("click", () => {
+    const rect = button.getBoundingClientRect();
+    showConnectors({ x: rect.left, y: rect.bottom });
+  });
+
+  group.append(button);
+}
 
 function syncFloatingButton() {
   const toolbar = document.querySelector(".editor-floating-menu");
@@ -69,6 +310,9 @@ function syncFloatingButton() {
   toolbar.append(divider, button);
 }
 
+// Overleaf replaces Safari's context menu with its own React menu, so the
+// browser.contextMenus entry never shows in the editor. Add ours to the real
+// menu whenever it opens with a selection.
 function syncContextMenu() {
   if (!lastContext) return;
 
@@ -139,9 +383,8 @@ browser.runtime.onMessage.addListener((message) => {
   }
 });
 
-function showPopover(word, result, anchor) {
+function createPopoverShell(titleText) {
   closePopover();
-  anchor = anchor ?? { x: window.innerWidth / 2, y: window.innerHeight / 3 };
 
   host = document.createElement("div");
   host.style.cssText =
@@ -149,128 +392,7 @@ function showPopover(word, result, anchor) {
   const shadow = host.attachShadow({ mode: "open" });
 
   const style = document.createElement("style");
-  style.textContent = `
-    .popover {
-      position: fixed;
-      visibility: hidden;
-      box-sizing: border-box;
-      min-width: 200px;
-      max-width: 340px;
-      max-height: 360px;
-      overflow: auto;
-      padding: 12px 14px 14px;
-      border: 1px solid rgba(255, 255, 255, 0.55);
-      border-radius: 14px;
-      background: rgba(250, 250, 252, 0.6);
-      -webkit-backdrop-filter: saturate(180%) blur(16px);
-      backdrop-filter: saturate(180%) blur(16px);
-      color: #1c1c1e;
-      box-shadow:
-        0 12px 40px rgba(0, 0, 0, 0.18),
-        0 2px 8px rgba(0, 0, 0, 0.08),
-        inset 0 1px 0 rgba(255, 255, 255, 0.7);
-      font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      user-select: text;
-      animation: pop 120ms ease-out;
-    }
-    @keyframes pop {
-      from { opacity: 0; transform: scale(0.97) translateY(-2px); }
-      to { opacity: 1; transform: none; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      .popover { animation: none; }
-    }
-    .head {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .word {
-      flex: 1;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      font-weight: 600;
-      font-size: 15px;
-    }
-    .close {
-      flex: none;
-      width: 20px;
-      height: 20px;
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: none;
-      color: inherit;
-      opacity: 0.55;
-      font-size: 16px;
-      line-height: 1;
-      cursor: pointer;
-    }
-    .close:hover { opacity: 1; background: rgba(0, 0, 0, 0.06); }
-    .group + .group { margin-top: 10px; }
-    .meaning {
-      font-size: 11.5px;
-      line-height: 1.35;
-      color: rgba(28, 28, 30, 0.62);
-    }
-    .pos {
-      display: inline-block;
-      margin-right: 5px;
-      padding: 0 5px;
-      border-radius: 4px;
-      background: rgba(10, 132, 255, 0.12);
-      color: #0a6bd0;
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      text-transform: uppercase;
-    }
-    .words {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      margin-top: 5px;
-    }
-    .synonym {
-      padding: 2px 8px;
-      border: 0;
-      border-radius: 999px;
-      background: rgba(120, 120, 128, 0.12);
-      color: inherit;
-      font: inherit;
-      line-height: 1.5;
-      cursor: pointer;
-    }
-    .synonym:hover { background: rgba(10, 132, 255, 0.18); }
-    .synonym:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
-    .section-label {
-      margin: 12px 0 2px;
-      color: rgba(28, 28, 30, 0.5);
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-    }
-    .empty { margin: 0; opacity: 0.65; }
-    @media (prefers-color-scheme: dark) {
-      .popover {
-        background: rgba(28, 28, 30, 0.55);
-        color: #f2f2f7;
-        border-color: rgba(255, 255, 255, 0.1);
-        box-shadow:
-          0 12px 40px rgba(0, 0, 0, 0.55),
-          inset 0 1px 0 rgba(255, 255, 255, 0.08);
-      }
-      .close:hover { background: rgba(255, 255, 255, 0.12); }
-      .meaning { color: rgba(242, 242, 247, 0.6); }
-      .pos { background: rgba(10, 132, 255, 0.22); color: #9ccaff; }
-      .synonym { background: rgba(255, 255, 255, 0.1); }
-      .synonym:hover { background: rgba(10, 132, 255, 0.3); }
-      .section-label { color: rgba(242, 242, 247, 0.5); }
-    }
-  `;
+  style.textContent = POPOVER_CSS;
 
   const popover = document.createElement("div");
   popover.className = "popover";
@@ -279,7 +401,7 @@ function showPopover(word, result, anchor) {
   head.className = "head";
   const title = document.createElement("span");
   title.className = "word";
-  title.textContent = word;
+  title.textContent = titleText;
   const close = document.createElement("button");
   close.className = "close";
   close.type = "button";
@@ -288,6 +410,32 @@ function showPopover(word, result, anchor) {
   close.addEventListener("click", closePopover);
   head.append(title, close);
   popover.append(head);
+
+  shadow.append(style, popover);
+  document.documentElement.append(host);
+  return { popover, close };
+}
+
+function positionPopover(popover, anchor) {
+  const margin = 8;
+  const box = popover.getBoundingClientRect();
+  const left = Math.min(
+    Math.max(margin, anchor.x),
+    Math.max(margin, window.innerWidth - box.width - margin)
+  );
+  let top = anchor.y + 8;
+  if (top + box.height > window.innerHeight - margin) {
+    top = Math.max(margin, anchor.y - box.height - 8);
+  }
+
+  popover.style.left = `${left}px`;
+  popover.style.top = `${top}px`;
+  popover.style.visibility = "visible";
+}
+
+function showPopover(word, result, anchor) {
+  anchor = anchor ?? { x: window.innerWidth / 2, y: window.innerHeight / 3 };
+  const { popover, close } = createPopoverShell(word);
 
   const groups = result?.groups ?? [];
   const more = result?.more ?? [];
@@ -311,24 +459,80 @@ function showPopover(word, result, anchor) {
     popover.append(empty);
   }
 
-  shadow.append(style, popover);
-  document.documentElement.append(host);
+  positionPopover(popover, anchor);
+  close.focus({ preventScroll: true });
+}
 
-  const margin = 8;
-  const box = popover.getBoundingClientRect();
-  const left = Math.min(
-    Math.max(margin, anchor.x),
-    Math.max(margin, window.innerWidth - box.width - margin)
-  );
-  let top = anchor.y + 8;
-  if (top + box.height > window.innerHeight - margin) {
-    top = Math.max(margin, anchor.y - box.height - 8);
+function showConnectors(anchor) {
+  if (host?.dataset.kind === "connectors") {
+    closePopover();
+    return;
   }
 
-  popover.style.left = `${left}px`;
-  popover.style.top = `${top}px`;
-  popover.style.visibility = "visible";
-  close.focus({ preventScroll: true });
+  const { popover } = createPopoverShell("Connectors");
+  host.dataset.kind = "connectors";
+  popover.classList.add("connectors");
+
+  const search = document.createElement("input");
+  search.className = "search";
+  search.type = "search";
+  search.placeholder = "Search connectors…";
+  search.setAttribute("aria-label", "Search connectors");
+
+  const list = document.createElement("div");
+  search.addEventListener("input", () => renderConnectorResults(list, search.value));
+
+  popover.append(search, list);
+  renderConnectorResults(list, "");
+  positionPopover(popover, anchor);
+  search.focus({ preventScroll: true });
+}
+
+function filterConnectors(query) {
+  const q = query.trim().toLowerCase();
+  if (!q) return CONNECTOR_CATEGORIES;
+
+  return CONNECTOR_CATEGORIES.filter((category) => {
+    const label = `${category.name} ${category.keywords.join(" ")}`.toLowerCase();
+    return (
+      label.includes(q) ||
+      category.items.some((item) => item.toLowerCase().includes(q))
+    );
+  });
+}
+
+function renderConnectorResults(container, query) {
+  container.textContent = "";
+  const categories = filterConnectors(query);
+
+  if (!categories.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.textContent = "No connectors found.";
+    container.append(empty);
+    return;
+  }
+
+  for (const category of categories) {
+    const section = document.createElement("div");
+    section.className = "group";
+
+    const label = document.createElement("div");
+    label.className = "section-label";
+    label.textContent = category.name;
+
+    const words = document.createElement("div");
+    words.className = "words";
+    for (const item of category.items) {
+      const chip = document.createElement("span");
+      chip.className = "connector";
+      chip.textContent = item;
+      words.append(chip);
+    }
+
+    section.append(label, words);
+    container.append(section);
+  }
 }
 
 function renderGroup(group) {
@@ -419,7 +623,10 @@ function closePopover() {
 document.addEventListener(
   "mousedown",
   (event) => {
-    if (host && event.target !== host) closePopover();
+    if (!host || event.target === host) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest("[data-overleaf-connectors-toolbar]")) return;
+    closePopover();
   },
   true
 );

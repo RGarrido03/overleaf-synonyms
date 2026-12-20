@@ -4,6 +4,8 @@ A Safari web extension for [Overleaf](https://overleaf.com): select a word or ph
 
 The popover groups synonyms by meaning (part of speech + definition) using [dictionaryapi.dev](https://dictionaryapi.dev), complemented by [Datamuse](https://www.datamuse.com/api/) for extra words and expressions. Clicking a synonym replaces the selection in the editor.
 
+It also adds a synonyms button to Overleaf's floating selection bar and a searchable, categorized connectors browser to the editor toolbar.
+
 ## Requirements
 
 - macOS with Safari 27 (or a recent Safari that supports Manifest V3 extensions)
