@@ -6,6 +6,16 @@ The popover groups synonyms by meaning (part of speech + definition) using [dict
 
 It also adds a synonyms button to Overleaf's floating selection bar and a searchable, categorized connectors browser to the editor toolbar.
 
+## Screenshots
+
+Synonyms popover:
+
+![Synonyms popover](docs/screenshots/synonyms.png)
+
+Connectors browser:
+
+![Connectors browser](docs/screenshots/connectors.png)
+
 ## Requirements
 
 - macOS with Safari 27 (or a recent Safari that supports Manifest V3 extensions)
