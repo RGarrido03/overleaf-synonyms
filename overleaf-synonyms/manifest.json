@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Overleaf Synonyms",
+  "version": "1.0",
+  "description": "Right-click a selected word or phrase in Overleaf to see its synonyms.",
+  "permissions": ["contextMenus"],
+  "host_permissions": [
+    "https://overleaf.com/*",
+    "https://*.overleaf.com/*",
+    "https://api.datamuse.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://overleaf.com/*", "https://*.overleaf.com/*"],
+      "js": ["content.js"]
+    }
+  ]
+}
