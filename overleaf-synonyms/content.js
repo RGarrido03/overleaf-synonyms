@@ -1,27 +1,98 @@
 let host = null;
 let lastContextPoint = null;
+let lastContext = null;
+let menuSeen = false;
 
 document.addEventListener(
   "contextmenu",
   (event) => {
     lastContextPoint = { x: event.clientX, y: event.clientY };
+    const word = selectedWord();
+    lastContext = word
+      ? { word, anchor: selectionAnchor() ?? lastContextPoint }
+      : null;
+    menuSeen = false;
   },
   true
 );
 
+// Overleaf replaces Safari's context menu with its own React menu, so the
+// browser.contextMenus entry never shows in the editor. Add ours to the real
+// menu whenever it opens with a selection.
+const menuObserver = new MutationObserver(() => {
+  if (!lastContext) return;
+
+  const container = document.querySelector(".editor-context-menu-container");
+  if (!container) {
+    if (menuSeen) {
+      lastContext = null;
+      menuSeen = false;
+    }
+    return;
+  }
+
+  menuSeen = true;
+  const menu = container.querySelector("ul[role='menu']");
+  if (menu && !menu.querySelector("[data-overleaf-synonyms]")) {
+    addMenuItem(menu, lastContext);
+  }
+});
+menuObserver.observe(document.documentElement, { childList: true, subtree: true });
+
+function addMenuItem(menu, context) {
+  const divider = document.createElement("li");
+  divider.className = "dropdown-divider";
+  divider.setAttribute("role", "separator");
+
+  const item = document.createElement("li");
+  item.setAttribute("role", "none");
+  item.dataset.overleafSynonyms = "";
+
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "dropdown-item";
+  button.setAttribute("role", "menuitem");
+  button.textContent = `Synonyms for “${shorten(context.word, 40)}”`;
+  button.addEventListener("click", async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dismissOverleafMenu();
+    showPopover(context.word, await lookup(context.word), context.anchor);
+  });
+
+  item.append(button);
+  menu.append(divider, item);
+}
+
+async function dismissOverleafMenu() {
+  const menu = document.querySelector(".editor-context-menu-container [role='menu']");
+  menu?.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true })
+  );
+  await Promise.resolve();
+  if (document.querySelector(".editor-context-menu-container")) {
+    document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  }
+}
+
+async function lookup(word) {
+  try {
+    const response = await browser.runtime.sendMessage({ type: "lookup-synonyms", word });
+    return response?.synonyms ?? [];
+  } catch {
+    return [];
+  }
+}
+
 browser.runtime.onMessage.addListener((message) => {
   if (message?.type === "show-synonyms") {
-    showPopover(message.word, message.synonyms);
+    showPopover(message.word, message.synonyms, selectionAnchor() ?? lastContextPoint);
   }
 });
 
-function showPopover(word, synonyms) {
+function showPopover(word, synonyms, anchor) {
   closePopover();
-
-  const anchor = selectionAnchor() ?? lastContextPoint ?? {
-    x: window.innerWidth / 2,
-    y: window.innerHeight / 3,
-  };
+  anchor = anchor ?? { x: window.innerWidth / 2, y: window.innerHeight / 3 };
 
   host = document.createElement("div");
   host.style.cssText =
@@ -150,12 +221,22 @@ function showPopover(word, synonyms) {
   close.focus({ preventScroll: true });
 }
 
+function selectedWord() {
+  const selection = window.getSelection();
+  if (!selection || selection.isCollapsed) return "";
+  return selection.toString().trim().replace(/\s+/g, " ").slice(0, 120);
+}
+
 function selectionAnchor() {
   const selection = window.getSelection();
   if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return null;
   const rect = selection.getRangeAt(0).getBoundingClientRect();
   if (!rect || (rect.width === 0 && rect.height === 0)) return null;
   return { x: rect.left, y: rect.bottom };
+}
+
+function shorten(text, max) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
 function closePopover() {

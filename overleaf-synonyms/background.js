@@ -25,6 +25,12 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
   }
 });
 
+browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type !== "lookup-synonyms") return;
+  lookup(message.word).then((synonyms) => sendResponse({ synonyms }));
+  return true;
+});
+
 async function lookup(word) {
   const found = [];
 
