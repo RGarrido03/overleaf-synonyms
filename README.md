@@ -29,7 +29,7 @@ Then open the generated project in Xcode, select your signing team, and run it. 
 
 ## Notes
 
-- Safari extensions do not run inside web apps added to the Dock, so use Overleaf in a Safari tab or window.
+- Works in Safari windows and in Overleaf web apps added to the Dock.
 - The editor entry is injected into Overleaf's custom context menu, so a major Overleaf redesign could require selector updates.
 - No API keys are needed; both thesaurus sources are free.
 

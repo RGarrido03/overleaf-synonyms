@@ -21,7 +21,7 @@ browser.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
     await browser.tabs.sendMessage(tab.id, { type: "show-synonyms", word, result });
   } catch {
-    // No content script in this tab (for example, Overleaf running as a docked web app).
+    // No content script in this tab.
   }
 });
 

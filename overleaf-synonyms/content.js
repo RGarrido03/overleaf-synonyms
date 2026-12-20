@@ -243,7 +243,7 @@ document.addEventListener(
 
 const menuObserver = new MutationObserver(() => {
   syncConnectorsButton();
-  syncFloatingButton();
+  syncFloatingButtons();
   syncContextMenu();
 });
 menuObserver.observe(document.documentElement, { childList: true, subtree: true });
@@ -269,58 +269,88 @@ function syncConnectorsButton() {
   icon.textContent = "compare_arrows";
   button.append(icon);
 
+  let query = "";
   button.addEventListener("mousedown", (event) => {
     event.preventDefault();
     connectorInsertRange = currentRange();
+    query = selectedWord();
   });
   button.addEventListener("click", () => {
     const rect = button.getBoundingClientRect();
-    showConnectors({ x: rect.left, y: rect.bottom });
+    showConnectors({ x: rect.left, y: rect.bottom }, query);
   });
 
   group.append(button);
 }
 
-function syncFloatingButton() {
+function syncFloatingButtons() {
   const toolbar = document.querySelector(".editor-floating-menu");
-  if (!toolbar || toolbar.querySelector("[data-overleaf-synonyms-floating]")) return;
+  if (!toolbar) return;
 
+  if (!toolbar.querySelector('[data-overleaf-floating="synonyms"]')) {
+    const button = createFloatingButton("synonyms", "Synonyms", "menu_book");
+
+    // Capture the selection before the button can take focus, then keep it.
+    let picked = null;
+    button.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      picked = {
+        word: selectedWord(),
+        anchor: selectionAnchor(),
+        range: selectionRange(),
+      };
+    });
+    button.addEventListener("click", async () => {
+      if (!picked?.word) return;
+      lastRange = picked.range;
+      const result = await lookup(picked.word);
+      showPopover(picked.word, result, picked.anchor ?? lastContextPoint);
+      picked = null;
+    });
+
+    toolbar.append(createFloatingDivider(), button);
+  }
+
+  if (!toolbar.querySelector('[data-overleaf-floating="connectors"]')) {
+    const button = createFloatingButton("connectors", "Connectors", "compare_arrows");
+
+    let picked = null;
+    button.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      picked = { query: selectedWord(), range: currentRange() };
+    });
+    button.addEventListener("click", () => {
+      connectorInsertRange = picked?.range ?? currentRange();
+      const rect = button.getBoundingClientRect();
+      showConnectors({ x: rect.left, y: rect.bottom }, picked?.query ?? "");
+      picked = null;
+    });
+
+    toolbar.append(createFloatingDivider(), button);
+  }
+}
+
+function createFloatingDivider() {
   const divider = document.createElement("div");
   divider.className = "editor-floating-menu-divider";
+  return divider;
+}
 
+function createFloatingButton(kind, label, iconName) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "editor-floating-menu-button";
-  button.setAttribute("aria-label", "Synonyms");
-  button.title = "Synonyms";
-  button.dataset.overleafSynonymsFloating = "";
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.dataset.overleafFloating = kind;
 
   const icon = document.createElement("span");
   icon.className = "material-symbols";
   icon.setAttribute("aria-hidden", "true");
   icon.setAttribute("translate", "no");
-  icon.textContent = "menu_book";
+  icon.textContent = iconName;
   button.append(icon);
-
-  // Capture the selection before the button can take focus, then keep it.
-  let picked = null;
-  button.addEventListener("mousedown", (event) => {
-    event.preventDefault();
-    picked = {
-      word: selectedWord(),
-      anchor: selectionAnchor(),
-      range: selectionRange(),
-    };
-  });
-  button.addEventListener("click", async () => {
-    if (!picked?.word) return;
-    lastRange = picked.range;
-    const result = await lookup(picked.word);
-    showPopover(picked.word, result, picked.anchor ?? lastContextPoint);
-    picked = null;
-  });
-
-  toolbar.append(divider, button);
+  return button;
 }
 
 // Overleaf replaces Safari's context menu with its own React menu, so the
@@ -476,7 +506,7 @@ function showPopover(word, result, anchor) {
   close.focus({ preventScroll: true });
 }
 
-function showConnectors(anchor) {
+function showConnectors(anchor, query = "") {
   if (host?.dataset.kind === "connectors") {
     closePopover();
     return;
@@ -491,14 +521,16 @@ function showConnectors(anchor) {
   search.type = "search";
   search.placeholder = "Search connectors…";
   search.setAttribute("aria-label", "Search connectors");
+  search.value = query;
 
   const list = document.createElement("div");
   search.addEventListener("input", () => renderConnectorResults(list, search.value));
 
   popover.append(search, list);
-  renderConnectorResults(list, "");
+  renderConnectorResults(list, query);
   positionPopover(popover, anchor);
   search.focus({ preventScroll: true });
+  search.setSelectionRange(query.length, query.length);
 }
 
 function filterConnectors(query) {
