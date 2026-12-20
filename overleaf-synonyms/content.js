@@ -163,7 +163,14 @@ const POPOVER_CSS = `
   }
   .synonym:hover { background: rgba(10, 132, 255, 0.18); }
   .synonym:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
-  .connector { background: rgba(120, 120, 128, 0.12); }
+  .connector {
+    border: 0;
+    background: rgba(120, 120, 128, 0.12);
+    color: inherit;
+    cursor: pointer;
+  }
+  .connector:hover { background: rgba(10, 132, 255, 0.18); }
+  .connector:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px; }
   .section-label {
     margin: 12px 0 2px;
     color: rgba(28, 28, 30, 0.5);
@@ -204,6 +211,7 @@ const POPOVER_CSS = `
     .pos { background: rgba(10, 132, 255, 0.22); color: #9ccaff; }
     .synonym, .connector { background: rgba(255, 255, 255, 0.1); }
     .synonym:hover { background: rgba(10, 132, 255, 0.3); }
+    .connector:hover { background: rgba(10, 132, 255, 0.3); }
     .section-label { color: rgba(242, 242, 247, 0.5); }
     .search {
       background: rgba(255, 255, 255, 0.08);
@@ -216,6 +224,7 @@ let host = null;
 let lastContextPoint = null;
 let lastContext = null;
 let lastRange = null;
+let connectorInsertRange = null;
 let menuSeen = false;
 
 document.addEventListener(
@@ -260,6 +269,10 @@ function syncConnectorsButton() {
   icon.textContent = "compare_arrows";
   button.append(icon);
 
+  button.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    connectorInsertRange = currentRange();
+  });
   button.addEventListener("click", () => {
     const rect = button.getBoundingClientRect();
     showConnectors({ x: rect.left, y: rect.bottom });
@@ -524,9 +537,15 @@ function renderConnectorResults(container, query) {
     const words = document.createElement("div");
     words.className = "words";
     for (const item of category.items) {
-      const chip = document.createElement("span");
+      const chip = document.createElement("button");
+      chip.type = "button";
       chip.className = "connector";
       chip.textContent = item;
+      chip.title = `Insert “${capitalize(item)}”`;
+      chip.addEventListener("click", () => {
+        insertAtRange(capitalize(item), connectorInsertRange);
+        closePopover();
+      });
       words.append(chip);
     }
 
@@ -595,9 +614,13 @@ function selectionRange() {
 }
 
 function replaceSelection(text) {
-  if (!lastRange || !lastRange.startContainer.isConnected) return false;
+  return insertAtRange(text, lastRange);
+}
 
-  const container = lastRange.startContainer;
+function insertAtRange(text, range) {
+  if (!range || !range.startContainer.isConnected) return false;
+
+  const container = range.startContainer;
   const element =
     container.nodeType === Node.ELEMENT_NODE ? container : container.parentElement;
   const editor = element?.closest(".cm-editor") ?? document.querySelector(".cm-editor");
@@ -605,8 +628,18 @@ function replaceSelection(text) {
 
   const selection = window.getSelection();
   selection.removeAllRanges();
-  selection.addRange(lastRange);
+  selection.addRange(range);
   return document.execCommand("insertText", false, text);
+}
+
+function currentRange() {
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return null;
+  return selection.getRangeAt(0).cloneRange();
+}
+
+function capitalize(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function shorten(text, max) {
