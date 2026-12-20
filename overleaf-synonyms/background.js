@@ -32,14 +32,30 @@ browser.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 async function lookup(word) {
-  const [groups, flat] = await Promise.all([dictionaryGroups(word), datamuseWords(word)]);
-  const grouped = new Set(
-    groups.flatMap((group) => group.synonyms.map((synonym) => synonym.toLowerCase()))
-  );
+  const [merriam, groups, flat] = await Promise.all([
+    merriamGroups(word),
+    dictionaryGroups(word),
+    datamuseWords(word),
+  ]);
+
+  // Prefer Merriam-Webster's curated senses, then fill in from the free dictionary.
+  const merged = [];
+  const seen = new Set();
+  for (const group of [...merriam, ...groups]) {
+    const synonyms = group.synonyms.filter((synonym) => {
+      const key = synonym.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    if (!synonyms.length) continue;
+    merged.push({ ...group, synonyms });
+    if (merged.length === 6) break;
+  }
 
   const byPos = new Map();
   for (const entry of flat) {
-    if (grouped.has(entry.word.toLowerCase())) continue;
+    if (seen.has(entry.word.toLowerCase())) continue;
     const pos = primaryPos(entry.tags);
     if (!byPos.has(pos)) byPos.set(pos, []);
     const words = byPos.get(pos);
@@ -47,13 +63,70 @@ async function lookup(word) {
   }
 
   const more = [...byPos.entries()].map(([pos, words]) => ({ pos, words }));
-  return { groups, more };
+  return { groups: merged, more };
 }
 
 function primaryPos(tags = []) {
   const names = { n: "noun", v: "verb", adj: "adjective", adv: "adverb" };
   for (const tag of tags) {
     if (names[tag]) return names[tag];
+  }
+  return "";
+}
+
+// Optional Merriam-Webster Thesaurus key. It is injected into the built app
+// from a local file and never committed.
+function mwKey() {
+  return globalThis.MW_API_KEY ?? "";
+}
+
+async function merriamGroups(word) {
+  const key = mwKey();
+  if (!key) return [];
+
+  const url = `https://www.dictionaryapi.com/api/v3/references/thesaurus/json/${encodeURIComponent(word)}?key=${encodeURIComponent(key)}`;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) return [];
+    const entries = await response.json();
+
+    const groups = [];
+    for (const entry of Array.isArray(entries) ? entries : []) {
+      if (!entry || typeof entry !== "object" || !Array.isArray(entry.def)) continue;
+      for (const definition of entry.def) {
+        for (const sequence of definition.sseq ?? []) {
+          for (const [type, sense] of sequence) {
+            if (type !== "sense" || !sense) continue;
+            const synonyms = [];
+            for (const list of sense.syn_list ?? []) {
+              for (const item of list) {
+                if (item?.wd) synonyms.push(item.wd);
+              }
+            }
+            if (!synonyms.length) continue;
+            groups.push({
+              pos: entry.fl ?? "",
+              meaning: senseText(sense) || definition.vd || "",
+              synonyms: synonyms.slice(0, 8),
+            });
+            if (groups.length === 8) return groups;
+          }
+        }
+      }
+    }
+    return groups;
+  } catch {
+    return [];
+  }
+}
+
+function senseText(sense) {
+  for (const [type, value] of sense.dt ?? []) {
+    if (type !== "text") continue;
+    return String(value)
+      .replace(/\{[^}]*\}/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
   }
   return "";
 }

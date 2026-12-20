@@ -2,7 +2,7 @@
 
 A Safari web extension for [Overleaf](https://overleaf.com): select a word or phrase in the editor, right-click, and pick **Synonyms for “…”** from Overleaf's own context menu.
 
-The popover groups synonyms by meaning (part of speech + definition) using [dictionaryapi.dev](https://dictionaryapi.dev), complemented by [Datamuse](https://www.datamuse.com/api/) for extra words and expressions. Clicking a synonym replaces the selection in the editor.
+The popover groups synonyms by meaning (part of speech + definition) using [dictionaryapi.dev](https://dictionaryapi.dev), complemented by [Datamuse](https://www.datamuse.com/api/) for extra words and expressions. When a Merriam-Webster Thesaurus key is configured, its curated sense groups are shown first. Clicking a synonym replaces the selection in the editor.
 
 It also adds a synonyms button to Overleaf's floating selection bar and a searchable, categorized connectors browser to the editor toolbar.
 
@@ -31,7 +31,7 @@ Then open the generated project in Xcode, select your signing team, and run it. 
 
 - Works in Safari windows and in Overleaf web apps added to the Dock.
 - The editor entry is injected into Overleaf's custom context menu, so a major Overleaf redesign could require selector updates.
-- No API keys are needed; both thesaurus sources are free.
+- dictionaryapi.dev and Datamuse need no key. An optional Merriam-Webster Thesaurus key is injected into the built app from a local file at install time and never committed.
 
 ## Layout
 
