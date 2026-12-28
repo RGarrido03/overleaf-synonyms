@@ -42,6 +42,7 @@ Then open the generated project in Xcode, select your signing team, and run it. 
 - Works in Safari windows and in Overleaf web apps added to the Dock.
 - The editor entry is injected into Overleaf's custom context menu, so a major Overleaf redesign could require selector updates.
 - dictionaryapi.dev and Datamuse need no key. An optional Merriam-Webster Thesaurus key is injected into the built app from a local file at install time and never committed.
+- Merriam-Webster's free tier allows 1,000 queries/day per key; successful lookups are cached locally for 30 days.
 
 ## Layout
 

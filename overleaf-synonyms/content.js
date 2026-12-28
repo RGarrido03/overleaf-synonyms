@@ -415,9 +415,9 @@ async function dismissOverleafMenu() {
 async function lookup(word) {
   try {
     const response = await browser.runtime.sendMessage({ type: "lookup-synonyms", word });
-    return response?.result ?? { groups: [], more: [] };
+    return response?.result ?? { groups: [], more: [], notice: "" };
   } catch {
-    return { groups: [], more: [] };
+    return { groups: [], more: [], notice: "" };
   }
 }
 
@@ -504,6 +504,13 @@ function showPopover(word, result, anchor) {
     empty.className = "empty";
     empty.textContent = "No synonyms found.";
     popover.append(empty);
+  }
+
+  if (result?.notice) {
+    const notice = document.createElement("p");
+    notice.className = "empty";
+    notice.textContent = result.notice;
+    popover.append(notice);
   }
 
   positionPopover(popover, anchor);
